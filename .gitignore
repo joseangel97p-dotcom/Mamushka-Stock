@@ -1,0 +1,26 @@
+
+# Dependencias
+node_modules/
+
+# Variables privadas
+.env
+.env.local
+.env.*.local
+
+# Compilación
+.next/
+out/
+build/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Archivos temporales
+*.log
+npm-debug.log*
+
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
