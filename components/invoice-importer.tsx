@@ -1,3 +1,4 @@
+
 'use client';
 import {useMemo,useState} from 'react';
 import {createClient} from '@/lib/supabase/browser';
@@ -15,23 +16,38 @@ export function InvoiceImporter({defaults}:{defaults:Rules}){
   const [busy,setBusy]=useState(false);
   const [draft,setDraft]=useState<any>(null);
   const [error,setError]=useState('');
-  const [freight,setFreight]=useState('');   // obligatorio: arranca vacío a propósito
+  const [freight,setFreight]=useState('');
   const [saving,setSaving]=useState(false);
   const [done,setDone]=useState('');
   const [rules,setRules]=useState(toForm(defaults));
+  async function saveRules(){
+  const sb=createClient();
+
+  const {error}=await sb
+    .from('app_settings')
+    .update({
+      iva_rate:pricing.iva_rate,
+      margin_multiplier:pricing.margin_multiplier,
+      card_surcharge:pricing.card_surcharge,
+      rounding_increment:pricing.rounding_increment,
+      updated_at:new Date().toISOString()
+    })
+    .eq('id',1);
+
+  if(error) throw error;
+}
+  const [editRules,setEditRules]=useState(false);
 
   const freightValid=freight.trim()!==''&&Number.isFinite(Number(freight))&&Number(freight)>=0;
 
-  // Reglas de ESTA compra (no modifican las predeterminadas guardadas en la base)
+  // Reglas de ESTA compra (todavía no modifican las predeterminadas guardadas en la base)
   const pricing:Rules={iva_rate:Number(rules.iva)/100,margin_multiplier:Number(rules.margin),card_surcharge:Number(rules.card)/100,rounding_increment:Number(rules.rounding)};
   const rulesValid=Object.values(pricing).every(Number.isFinite)&&pricing.iva_rate>=0&&pricing.margin_multiplier>0&&pricing.card_surcharge>=0&&pricing.rounding_increment>0&&String(rules.iva).trim()!==''&&String(rules.margin).trim()!==''&&String(rules.card).trim()!==''&&String(rules.rounding).trim()!=='';
   const isDefault=rulesValid&&pricing.iva_rate===defaults.iva_rate&&pricing.margin_multiplier===defaults.margin_multiplier&&pricing.card_surcharge===defaults.card_surcharge&&pricing.rounding_increment===defaults.rounding_increment;
 
-  // Categorías que ya existían antes de esta factura (para marcar las nuevas)
   const knownCats:string[]=draft?.known_categories||[];
   const isNewCategory=(c:any)=>typeof c==='string'&&c.trim()!==''&&!knownCats.some(k=>categoryKey(k)===categoryKey(c));
 
-  // Vista previa: mismas funciones matemáticas que usa el servidor al guardar
   const preview=useMemo(()=>{
     if(!draft||!rulesValid||!freightValid)return null;
     const idx:number[]=[];
@@ -68,8 +84,12 @@ export function InvoiceImporter({defaults}:{defaults:Rules}){
     if(!freightValid){setError('Ingresá el transporte total de esta compra (si no hay, poné 0).');return;}
     if(!rulesValid){setError('Revisá las reglas comerciales: hay un valor inválido.');return;}
     setSaving(true);setError('');
-    try{
-      const bytes=await file!.arrayBuffer();
+   try{
+  if(editRules){
+    await saveRules();
+  }
+
+  const bytes=await file!.arrayBuffer();
       const digest=await crypto.subtle.digest('SHA-256',bytes);
       const fileHash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
       const res=await fetch('/api/import/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,storagePath,freight:Number(freight),fileHash,pricing})});
@@ -94,27 +114,54 @@ export function InvoiceImporter({defaults}:{defaults:Rules}){
 
     <div className="panel" style={{marginTop:16}}>
       <div className="section-head" style={{marginTop:0}}>
-        <h2>2. Reglas comerciales de esta compra</h2>
-        <span className="tag">{!rulesValid?'Revisar valores':isDefault?'Reglas Mamushka predeterminadas':'Modificadas solo para esta compra'}</span>
+        <h2>2. Documento de compra</h2>
       </div>
-      <div className="form-grid">
-        <div className="form-row"><label>IVA sobre costo base (%)</label><input className="field" type="number" min="0" step="0.01" value={rules.iva} onChange={e=>setRules({...rules,iva:e.target.value})}/></div>
-        <div className="form-row"><label>Multiplicador de venta (×)</label><input className="field" type="number" min="0.01" step="0.01" value={rules.margin} onChange={e=>setRules({...rules,margin:e.target.value})}/></div>
-        <div className="form-row"><label>Recargo tarjeta (%)</label><input className="field" type="number" min="0" step="0.01" value={rules.card} onChange={e=>setRules({...rules,card:e.target.value})}/></div>
-        <div className="form-row"><label>Redondeo al múltiplo de ($)</label><input className="field" type="number" min="1" step="1" value={rules.rounding} onChange={e=>setRules({...rules,rounding:e.target.value})}/></div>
-      </div>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:12,gap:12,flexWrap:'wrap'}}>
-        <p className="muted" style={{margin:0}}>Los cambios valen solo para esta factura.</p>
-        <button type="button" className="btn btn-light" disabled={isDefault} onClick={()=>setRules(toForm(defaults))}>Volver a las reglas predeterminadas</button>
-      </div>
-    </div>
-
-    <div className="panel" style={{marginTop:16}}>
-      <div className="section-head" style={{marginTop:0}}><h2>3. Documento de compra</h2></div>
       <div className="drop">
         <p className="muted">PDF, JPG, PNG o captura de pantalla. Se conserva el archivo original.</p>
         <label className="btn btn-light" style={{display:'inline-block',cursor:'pointer',marginTop:8}}>Elegir archivo<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e=>{setFile(e.target.files?.[0]||null);setDraft(null);setStoragePath('');setDone('');}}/></label>
         {file&&<p style={{marginTop:14}}>{file.name} · {(file.size/1024/1024).toFixed(2)} MB</p>}
+      </div>
+    </div>
+
+    <div className="panel" style={{
+      marginTop:16,
+      opacity:editRules?1:0.65
+    }}>
+      <div className="section-head" style={{marginTop:0}}>
+        <h2>3. Reglas comerciales</h2>
+        <label style={{display:'flex',alignItems:'center',gap:8}}>
+          <input
+            type="checkbox"
+            checked={editRules}
+            onChange={e=>setEditRules(e.target.checked)}
+          />
+          Modificar reglas
+        </label>
+      </div>
+      <div className="form-grid">
+        <div className="form-row">
+          <label>IVA sobre costo base (%)</label>
+          <input className="field" type="number" min="0" step="0.01" disabled={!editRules} value={rules.iva} onChange={e=>setRules({...rules,iva:e.target.value})}/>
+        </div>
+        <div className="form-row">
+          <label>Multiplicador de venta (×)</label>
+          <input className="field" type="number" min="0.01" step="0.01" disabled={!editRules} value={rules.margin} onChange={e=>setRules({...rules,margin:e.target.value})}/>
+        </div>
+        <div className="form-row">
+          <label>Recargo tarjeta (%)</label>
+          <input className="field" type="number" min="0" step="0.01" disabled={!editRules} value={rules.card} onChange={e=>setRules({...rules,card:e.target.value})}/>
+        </div>
+        <div className="form-row">
+          <label>Redondeo al múltiplo de ($)</label>
+          <input className="field" type="number" min="1" step="1" disabled={!editRules} value={rules.rounding} onChange={e=>setRules({...rules,rounding:e.target.value})}/>
+        </div>
+      </div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:12,gap:12,flexWrap:'wrap'}}>
+<p className="muted" style={{margin:0}}>
+  {editRules
+    ? 'Los cambios se guardarán para las próximas importaciones.'
+    : 'Se utilizan las reglas predeterminadas guardadas.'}
+</p>        <button type="button" className="btn btn-light" disabled={isDefault} onClick={()=>setRules(toForm(defaults))}>Volver a las reglas predeterminadas</button>
       </div>
     </div>
 

@@ -103,18 +103,7 @@ create table if not exists public.app_settings (
 );
 insert into public.app_settings(id) values(1) on conflict(id) do nothing;
 
-create or replace function public.adjust_variant_stock(p_variant_id uuid,p_delta integer,p_reason text default 'Ajuste manual') returns integer
-language plpgsql security invoker set search_path=public as $$
-declare new_quantity integer;
-begin
-  if auth.uid() is null then raise exception 'No autorizado'; end if;
-  update public.product_variants set quantity=quantity+p_delta,updated_at=now()
-  where id=p_variant_id and quantity+p_delta>=0 returning quantity into new_quantity;
-  if new_quantity is null then raise exception 'Variante inexistente o stock insuficiente'; end if;
-  insert into public.stock_movements(variant_id,movement_type,quantity_delta,reason,created_by)
-  values(p_variant_id,'adjustment',p_delta,p_reason,auth.uid());
-  return new_quantity;
-end $$;
+
 
 -- Toda la confirmación de compra ocurre en una transacción PostgreSQL.
 create or replace function public.import_purchase_atomic(
@@ -191,7 +180,6 @@ do $$ declare t text; begin
 end $$;
 
 grant usage, select on sequence public.mamushka_internal_code_seq to authenticated;
-grant execute on function public.adjust_variant_stock(uuid,integer,text) to authenticated;
 grant execute on function public.import_purchase_atomic(text,date,text,text,text,numeric,jsonb) to authenticated;
 
 -- Bucket privado para facturas y fotografías.
