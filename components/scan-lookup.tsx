@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {Html5Qrcode} from 'html5-qrcode';
+import {Html5Qrcode,Html5QrcodeSupportedFormats as F} from 'html5-qrcode';
 import {createClient} from '@/lib/supabase/browser';
 
 const money=(n:number)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(n||0);
@@ -44,8 +44,8 @@ export function ScanLookup(){
   async function start(){
     setErr('');setActive(true);
     try{
-      const s=new Html5Qrcode('scan-region');scanner.current=s;
-      await s.start({facingMode:'environment'},{fps:10,qrbox:{width:280,height:160}},
+            const s=new Html5Qrcode('scan-region',{verbose:false,formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.QR_CODE],experimentalFeatures:{useBarCodeDetectorIfSupported:true}});scanner.current=s;
+            await s.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>({width:Math.floor(w*0.9),height:Math.floor(h*0.5)}),videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}},
         text=>{if(locked.current)return;locked.current=true;lookup(text);setTimeout(()=>{locked.current=false;},1500);},
         ()=>{});
     }catch{setErr('No se pudo abrir la cámara. Revisá el permiso del navegador (la cámara solo funciona con HTTPS).');setActive(false);}
