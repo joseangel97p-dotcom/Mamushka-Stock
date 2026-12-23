@@ -32,6 +32,9 @@ export async function POST(req:NextRequest){
     const items=valid.map((x:any,i:number)=>{const p=calculatePrices(Number(x.unit_price),allocations[i].perUnit,Number(cfg.iva_rate),Number(cfg.margin_multiplier),Number(cfg.card_surcharge),Number(cfg.rounding_increment));return {...x,freight_allocated:allocations[i].allocated,freight_per_unit:allocations[i].perUnit,final_unit_cost:p.finalCost,sale_price_with_tax:p.saleWithTax,card_price:p.cardPrice};});
     const {data,error}=await sb.rpc('import_purchase_atomic',{p_supplier_name:draft.supplier_name.trim(),p_invoice_date:draft.invoice_date||null,p_document_number:draft.document_number||null,p_document_path:storagePath,p_document_hash:documentHash,p_freight:Number(freight||0),p_items:items});
     if(error)throw error;
+        const {data:lineas}=await sb.from('purchase_items').select('variant_id').eq('purchase_id',data.purchaseId);
+    const {error:pctError}=await sb.from('product_variants').update({card_surcharge:cfg.card_surcharge}).in('id',(lineas||[]).map((l:any)=>l.variant_id));
+    if(pctError)console.error('porcentaje tarjeta',pctError);
     return NextResponse.json(data);
   }catch(e:any){console.error('confirm import',e);return NextResponse.json({error:e.message||'No se pudo guardar la importación.'},{status:500});}
 }

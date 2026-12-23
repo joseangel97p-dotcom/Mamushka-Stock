@@ -3,6 +3,11 @@ import {useEffect,useRef,useState} from 'react';
 import {BarcodeDetector} from 'barcode-detector/ponyfill';
 import {createClient} from '@/lib/supabase/browser';
 
+const surcharge=(vs:any[])=>{
+  const r=Array.from(new Set(vs.filter(v=>v.card_surcharge!=null).map(v=>Math.round(Number(v.card_surcharge)*1000)/10)));
+  return r.length?` (+${r.join('% / +')}%)`:'';
+};
+
 const money=(n:number)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(n||0);
 // Compara códigos sin importar mayúsculas, espacios, guiones ni tildes
 const norm=(s:unknown)=>typeof s==='string'?s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]/g,'').toLowerCase():'';
@@ -26,7 +31,7 @@ export function ScanLookup(){
   useEffect(()=>{(async()=>{
     const sb=createClient();const all:any[]=[];
     for(let from=0;;from+=1000){
-      const {data,error}=await sb.from('products').select('id,internal_code,supplier_code,name,category,brand,suppliers(name),product_variants(id,color,size,quantity,sale_price_with_tax,card_price)').not('supplier_code','is',null).range(from,from+999);
+      const {data,error}=await sb.from('products').select('id,internal_code,supplier_code,name,category,brand,suppliers(name),product_variants(id,color,size,quantity,sale_price_with_tax,card_price,card_surcharge)').not('supplier_code','is',null).range(from,from+999);
       if(error){setErr(error.message);break;}
       all.push(...(data||[]));
       if(!data||data.length<1000)break;
@@ -91,7 +96,7 @@ export function ScanLookup(){
     {vs.length>0&&<div className="product-variants">{vs.length} variantes: {vs.map((v:any)=>`${v.color||'S/C'} · ${v.size||'S/T'} (stock ${v.quantity})`).join(' / ')}</div>}
     <div className="product-prices">
       <div><span>Precio venta</span><strong>{range(vs.map((v:any)=>Number(v.sale_price_with_tax)))}</strong></div>
-      <div><span>Precio tarjeta</span><strong>{range(vs.map((v:any)=>Number(v.card_price)))}</strong></div>
+      <div><span>Precio tarjeta{surcharge(vs)}</span><strong>{range(vs.map((v:any)=>Number(v.card_price)))}</strong></div>
     </div>
   </article>;};
 

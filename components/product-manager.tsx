@@ -3,6 +3,11 @@
 
 import { useMemo, useState } from 'react';
 
+const surcharge=(vs:any[])=>{
+  const r=Array.from(new Set(vs.filter(v=>v.card_surcharge!=null).map(v=>Math.round(Number(v.card_surcharge)*1000)/10)));
+  return r.length?` (+${r.join('% / +')}%)`:'';
+};
+
 const money = (n: number) =>
   new Intl.NumberFormat('es-AR', {
     style: 'currency',
@@ -187,6 +192,7 @@ export function ProductManager({
                         vs.map((v: any) => Number(v.card_price))
                       )}
                     </strong>
+                    <div className="muted" style={{ fontSize: 10 }}>{surcharge(vs)}</div>
                   </td>
                 </tr>
               );
@@ -243,7 +249,7 @@ export function ProductManager({
                 </div>
 
                 <div>
-                  <span>Precio tarjeta</span>
+                  <span>Precio tarjeta{surcharge(vs)}</span>
                   <strong>
                     {range(
                       vs.map((v: any) => Number(v.card_price))
