@@ -9,7 +9,6 @@ import {
   History,
   LogOut,
   ScanLine,
-  Settings,
   MoreHorizontal,
   X,
 } from 'lucide-react';
@@ -23,7 +22,7 @@ const mainNav = [
 
 const extraNav = [
   ['Ingresar mercadería', '/import', Upload],
-  ['Configuración', '/settings', Settings],
+  
 ] as const;
 
 export function Shell({ children }: { children: React.ReactNode }) {
