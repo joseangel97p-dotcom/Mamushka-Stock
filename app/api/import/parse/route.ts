@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
 import {CATEGORIES,canonicalCategory,categoryKey} from '@/lib/categories';
 export const runtime='nodejs';
-export const maxDuration=60;
+export const maxDuration=180;
 
 const MIMES=['application/pdf','image/jpeg','image/png','image/webp'];
 
@@ -63,16 +63,16 @@ export async function POST(req:NextRequest){
     }
 
     const b64=Buffer.from(await file.arrayBuffer()).toString('base64');
-    const model=process.env.GEMINI_MODEL||'gemini-3.5-flash-lite';
+    const model=process.env.GEMINI_MODEL||'gemini-3.8-flash';
 
     const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
       method:'POST',
       headers:{'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify({
         contents:[{role:'user',parts:[{text:buildPrompt(known)},{inline_data:{mime_type:mime,data:b64}}]}],
-        generationConfig:{responseMimeType:'application/json',responseSchema:schema},
+        generationConfig:{responseMimeType:'application/json',responseSchema:schema,thinkingConfig:{thinkingLevel:'low'}},
       }),
-      signal:AbortSignal.timeout(55000),
+            signal:AbortSignal.timeout(140000),
     });
     if(!res.ok){
       const detail=await res.text();
