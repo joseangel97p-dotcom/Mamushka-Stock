@@ -775,3 +775,15 @@ border: 1px solid #eadce2;
 .scan-cards .product-prices span { font-size:10px; color:var(--muted); }
 .scan-cards .product-prices strong { font-size:16px; overflow-wrap:anywhere; }
 .scan-cards .product-prices > div:first-child strong { color:var(--green); }
+
+/* Barra del celular con 4 botones y cerrar sesión arriba */
+.mobile-logout { display:none; }
+
+@media (max-width:700px) {
+  .mobile-nav { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .mobile-logout {
+    display:flex; align-items:center; gap:6px; margin:0 0 12px auto;
+    background:transparent; border:1px solid var(--line); border-radius:10px;
+    padding:6px 10px; color:#93858d; font-size:11px; cursor:pointer;
+  }
+}
