@@ -76,12 +76,24 @@ export function ScanLookup(){
     }catch(e:any){console.error('camara',e);setErr('No se pudo abrir la cámara. Revisá el permiso del navegador (la cámara solo funciona con HTTPS).');stop();}
   }
 
-  const card=(p:any)=>{const vs=p.product_variants||[];return <div className="panel" key={p.id} style={{marginTop:12}}>
-    <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><strong style={{fontSize:16}}>{p.name}</strong><span className="tag">{p.supplier_code}</span></div>
-    <div className="muted" style={{fontSize:12}}>{p.suppliers?.name||'Sin proveedor'} · {p.category||'Sin categoría'}{p.brand?` · ${p.brand}`:''}</div>
-    <div className="table-wrap" style={{marginTop:10}}><table><thead><tr><th>Color</th><th>Talle</th><th>Precio</th><th>Tarjeta</th><th>Stock</th></tr></thead>
-      <tbody>{vs.map((v:any)=><tr key={v.id}><td>{v.color||'—'}</td><td>{v.size||'—'}</td><td><strong>{money(Number(v.sale_price_with_tax))}</strong></td><td>{money(Number(v.card_price))}</td><td>{v.quantity}</td></tr>)}</tbody></table></div>
-  </div>;};
+  const range=(values:number[])=>{
+    const v=values.filter(n=>n>0);
+    if(!v.length)return '—';
+    const a=Math.min(...v),b=Math.max(...v);
+    return a===b?money(a):`${money(a)} – ${money(b)}`;
+  };
+
+  const card=(p:any)=>{const vs=p.product_variants||[];return <article className="product-card" key={p.id}>
+    <div className="product-card-header">
+      <div className="product-card-info"><h3>{p.name}</h3><span>{p.suppliers?.name||'Sin proveedor'} · {p.supplier_code}</span></div>
+      {p.category&&<span className="tag">{p.category}</span>}
+    </div>
+    {vs.length>0&&<div className="product-variants">{vs.length} variantes: {vs.map((v:any)=>`${v.color||'S/C'} · ${v.size||'S/T'} (stock ${v.quantity})`).join(' / ')}</div>}
+    <div className="product-prices">
+      <div><span>Precio venta</span><strong>{range(vs.map((v:any)=>Number(v.sale_price_with_tax)))}</strong></div>
+      <div><span>Precio tarjeta</span><strong>{range(vs.map((v:any)=>Number(v.card_price)))}</strong></div>
+    </div>
+  </article>;};
 
   return <>
     <div className="panel">
@@ -99,9 +111,9 @@ export function ScanLookup(){
     {err&&<div className="alert" style={{marginTop:12}}>{err}</div>}
     {exact&&<div style={{marginTop:16}}>
       <div className="section-head"><h2>Código leído: {code}</h2></div>
-      {exact.length>0&&exact.map(card)}
+      <div className="scan-cards">{exact.map(card)}</div>
       {exact.length===0&&<div className="alert">No encontré ese código en el catálogo.{similar.length>0?' Estos tienen un código parecido:':' Probá escribirlo a mano o revisá que coincida con el de la factura.'}</div>}
-      {similar.map(card)}
+      <div className="scan-cards">{similar.map(card)}</div>
     </div>}
   </>;
 }

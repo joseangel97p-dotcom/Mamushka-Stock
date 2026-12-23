@@ -762,3 +762,16 @@ border: 1px solid #eadce2;
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* ESCÁNER: mismas tarjetas que Productos, en PC y celular */
+.scan-cards { display:flex; flex-direction:column; gap:12px; margin-top:12px; }
+.scan-cards .product-card { background:white; border:1px solid var(--line); border-radius:15px; padding:15px; min-width:0; }
+.scan-cards .product-card-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.scan-cards .product-card-info { min-width:0; flex:1; }
+.scan-cards .product-card-info h3 { font-size:13px; line-height:1.4; margin:0 0 5px; overflow-wrap:anywhere; }
+.scan-cards .product-card-info > span { color:var(--muted); font-size:11px; }
+.scan-cards .product-variants { margin-top:12px; color:var(--muted); font-size:11px; line-height:1.5; }
+.scan-cards .product-prices { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:13px; padding-top:12px; border-top:1px solid var(--line); }
+.scan-cards .product-prices > div { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.scan-cards .product-prices span { font-size:10px; color:var(--muted); }
+.scan-cards .product-prices strong { font-size:16px; overflow-wrap:anywhere; }
+.scan-cards .product-prices > div:first-child strong { color:var(--green); }
