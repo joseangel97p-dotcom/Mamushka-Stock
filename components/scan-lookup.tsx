@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {Html5Qrcode,Html5QrcodeSupportedFormats as F} from 'html5-qrcode';
+import {BarcodeDetector} from 'barcode-detector/ponyfill';
 import {createClient} from '@/lib/supabase/browser';
 
 const money=(n:number)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(n||0);
@@ -16,8 +16,10 @@ export function ScanLookup(){
   const [exact,setExact]=useState<any[]|null>(null);
   const [similar,setSimilar]=useState<any[]>([]);
   const [err,setErr]=useState('');
-  const scanner=useRef<Html5Qrcode|null>(null);
-  const locked=useRef(false);
+  const videoRef=useRef<HTMLVideoElement>(null);
+  const stream=useRef<MediaStream|null>(null);
+  const timer=useRef<ReturnType<typeof setTimeout>>();
+  const session=useRef(0);
   const catalogRef=useRef<any[]>([]);
 
   // Carga el catálogo una sola vez (en páginas de 1000, que es el máximo de Supabase por consulta)
@@ -30,7 +32,7 @@ export function ScanLookup(){
       if(!data||data.length<1000)break;
     }
     catalogRef.current=all;setCatalog(all);setLoaded(true);
-  })();return()=>{scanner.current?.stop().catch(()=>{});};},[]);
+  })();return()=>release();},[]);
 
   function lookup(raw:string){
     const n=norm(raw);if(!n)return;
@@ -41,16 +43,38 @@ export function ScanLookup(){
     setSimilar(ex.length?[]:list.filter(p=>{const c=norm(p.supplier_code);return c.length>=4&&n.length>=4&&(c.includes(n)||n.includes(c));}).slice(0,8));
   }
 
+  // Apaga la cámara y corta el ciclo de lectura
+  function release(){
+    session.current++;
+    clearTimeout(timer.current);
+    stream.current?.getTracks().forEach(t=>t.stop());
+    stream.current=null;
+  }
+  function stop(){release();setActive(false);}
+
   async function start(){
+    release();const id=session.current;
     setErr('');setActive(true);
     try{
-            const s=new Html5Qrcode('scan-region',{verbose:false,formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.QR_CODE],experimentalFeatures:{useBarCodeDetectorIfSupported:true}});scanner.current=s;
-            await s.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>({width:Math.floor(w*0.9),height:Math.floor(h*0.5)}),videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}},
-        text=>{if(locked.current)return;locked.current=true;lookup(text);setTimeout(()=>{locked.current=false;},1500);},
-        ()=>{});
-    }catch{setErr('No se pudo abrir la cámara. Revisá el permiso del navegador (la cámara solo funciona con HTTPS).');setActive(false);}
+      const media=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+      if(id!==session.current){media.getTracks().forEach(t=>t.stop());return;}
+      stream.current=media;
+      const video=videoRef.current!;
+      video.srcObject=media;
+      await video.play();
+      const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code']});
+      let last='';
+      const read=async()=>{
+        if(id!==session.current)return;
+        try{
+          const [found]=await detector.detect(video);
+          if(id===session.current&&found&&found.rawValue!==last){last=found.rawValue;lookup(found.rawValue);}
+        }catch(e:any){console.error('lector',e);setErr('El lector no pudo iniciar: '+(e?.message||e));}
+        if(id===session.current)timer.current=setTimeout(read,200);
+      };
+      read();
+    }catch(e:any){console.error('camara',e);setErr('No se pudo abrir la cámara. Revisá el permiso del navegador (la cámara solo funciona con HTTPS).');stop();}
   }
-  async function stop(){try{await scanner.current?.stop();scanner.current?.clear();}catch{}scanner.current=null;setActive(false);}
 
   const card=(p:any)=>{const vs=p.product_variants||[];return <div className="panel" key={p.id} style={{marginTop:12}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><strong style={{fontSize:16}}>{p.name}</strong><span className="tag">{p.supplier_code}</span></div>
@@ -61,7 +85,8 @@ export function ScanLookup(){
 
   return <>
     <div className="panel">
-      <div id="scan-region" style={{width:'100%',maxWidth:420,margin:'0 auto',display:active?'block':'none'}}/>
+      <video ref={videoRef} playsInline muted autoPlay style={{width:'100%',maxWidth:420,margin:'0 auto',display:active?'block':'none'}}/>
+      {active&&<p className="muted" style={{textAlign:'center',margin:'8px 0 0'}}>Buscando código…</p>}
       <div style={{display:'flex',gap:10,flexWrap:'wrap',justifyContent:'center',marginTop:active?12:0}}>
         {!active?<button className="btn btn-pink" disabled={!loaded} onClick={start}>{loaded?'Abrir cámara y escanear':'Cargando catálogo…'}</button>:<button className="btn btn-light" onClick={stop}>Cerrar cámara</button>}
       </div>
